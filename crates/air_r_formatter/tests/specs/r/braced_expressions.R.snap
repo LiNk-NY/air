@@ -253,11 +253,13 @@ function(
 
 function() {} # comment
 
-function() {
+function()
+{
   # comment
 }
 
-function() {
+function()
+{
   # comment
 }
 
@@ -432,5 +434,5 @@ fn({
 
 # Lines exceeding max width of 80 characters
 ```
-  148:     var_that_is_extremely_long_and_eventually_forces_a_line_break_once_we_eventually_get_to_the_end
+  150:     var_that_is_extremely_long_and_eventually_forces_a_line_break_once_we_eventually_get_to_the_end
 ```

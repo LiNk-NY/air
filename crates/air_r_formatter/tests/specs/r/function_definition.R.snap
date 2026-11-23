@@ -185,6 +185,26 @@ fn <- function(a, b = c(
   1, 2, 3)) {
   body
 }
+
+# ------------------------------------------------------------------------
+# Local patch: a `{` on its own line stays there
+
+fn <-
+  function(a, b = 1,
+    c = 2)
+{
+  body
+}
+
+fn <- function(a)
+{
+  body
+}
+
+lapply(x, function(y)
+{
+  y
+})
 ```
 
 
@@ -306,26 +326,31 @@ function() {
 
 function() a # trails function
 
-function() {
+function()
+{
   # leads `a`
   a
 }
 
-function() {
+function()
+{
   # leads `a`
   # an inner comment
   a
 }
 
-function() {
+function()
+{
   # dangles {}
 }
 
-function() {
+function()
+{
   # dangles {}
 }
 
-function() {
+function()
+{
   # dangles {}
   # an inner comment but empty `{}`
 }
@@ -419,4 +444,23 @@ fn <- function(
 ) {
   body
 }
+
+# ------------------------------------------------------------------------
+# Local patch: a `{` on its own line stays there
+
+fn <-
+  function(a, b = 1, c = 2)
+{
+  body
+}
+
+fn <- function(a)
+{
+  body
+}
+
+lapply(x, function(y)
+{
+  y
+})
 ```

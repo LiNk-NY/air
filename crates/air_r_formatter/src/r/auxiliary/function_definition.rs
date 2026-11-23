@@ -84,6 +84,34 @@ impl FormatFunction {
             Ok(())
         });
 
+        // Local patch: keep a `{` that was written on its own line there
+        // (Bioconductor style), instead of moving it up after `)`:
+        //
+        // ```r
+        // fn <-
+        //     function(x, y)
+        // {
+        //     body
+        // }
+        // ```
+        //
+        // When `function` itself starts on a new line (after `<-`), it is
+        // indented one level by the assignment, so the `{` is dedented back to
+        // the assignment's level.
+        if matches!(body, AnyRExpression::RBracedStatements(_))
+            && body.syntax().has_leading_newline()
+        {
+            write!(f, [group(&format_args!(name.format(), &format_parameters))])?;
+            let format_body = format_with(|f: &mut RFormatter| {
+                write!(f, [hard_line_break(), body.format()])
+            });
+            return if node.syntax().has_leading_newline() {
+                write!(f, [dedent(&format_body)])
+            } else {
+                write!(f, [format_body])
+            };
+        }
+
         // The `group()` should contain all elements of the function definition,
         // which allows `FormatFunctionBody` to autobrace if any element forces a
         // break

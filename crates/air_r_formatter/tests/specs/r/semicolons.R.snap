@@ -467,16 +467,19 @@ Table: fcase, rowwiseDT, tribble
 # Due to `place_leading_or_dangling_body_comment()` finding the first
 # non-empy statement, and placing the comment as leading on that.
 
-function() {
+function()
+{
   # Leads 1
   1
 }
 
-function() {
+function()
+{
   # Dangles braces
 }
 
-function() {
+function()
+{
   # Dangles braces
 }
 

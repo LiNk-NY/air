@@ -178,3 +178,23 @@ fn <- function(a, b = c(
   1, 2, 3)) {
   body
 }
+
+# ------------------------------------------------------------------------
+# Local patch: a `{` on its own line stays there
+
+fn <-
+  function(a, b = 1,
+    c = 2)
+{
+  body
+}
+
+fn <- function(a)
+{
+  body
+}
+
+lapply(x, function(y)
+{
+  y
+})

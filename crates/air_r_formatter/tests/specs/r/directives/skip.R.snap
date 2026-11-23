@@ -2,7 +2,6 @@
 source: crates/air_formatter_test/src/snapshot_builder.rs
 info: r/directives/skip.R
 ---
-
 # Input
 
 ```R
@@ -319,7 +318,8 @@ function() {
 function(
   a = 1
   # fmt: skip
-) {
+)
+{
   1 + 1
 }
 
