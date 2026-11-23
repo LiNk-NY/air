@@ -56,10 +56,17 @@ impl FormatNodeRule<RIfStatement> for FormatRIfStatement {
         // inside the `group()`
         let else_clause = format_once(|f| {
             if let Some(else_clause) = else_clause {
+                // Local patch: keep `else` on its own line if it was written that way
+                if matches!(braced_statements, BracedStatements::Never)
+                    && else_clause.else_token()?.has_leading_newline()
+                {
+                    write!(f, [hard_line_break()])?;
+                } else {
+                    write!(f, [space()])?;
+                }
                 write!(
                     f,
                     [
-                        space(),
                         else_clause
                             .format()
                             .with_options(FormatRElseClauseOptions { braced_statements })
@@ -70,6 +77,23 @@ impl FormatNodeRule<RIfStatement> for FormatRIfStatement {
             Ok(())
         });
 
+        // Local patch: an unbraced single-call body keeps its original placement,
+        // either on the same line as `if (cond)` or indented on the next line.
+        let consequence = consequence?;
+        let consequence = format_once(|f| {
+            if matches!(braced_statements, BracedStatements::Never) {
+                write_unbraced_body(&consequence, f)
+            } else {
+                write!(
+                    f,
+                    [
+                        space(),
+                        FormatIfBody::new_consequence(&consequence, braced_statements)
+                    ]
+                )
+            }
+        });
+
         write!(
             f,
             [group(&format_args![
@@ -78,8 +102,7 @@ impl FormatNodeRule<RIfStatement> for FormatRIfStatement {
                 l_paren_token.format(),
                 group(&soft_block_indent(&condition.format())),
                 r_paren_token.format(),
-                space(),
-                FormatIfBody::new_consequence(&consequence?, braced_statements),
+                consequence,
                 else_clause
             ])]
         )
@@ -90,26 +113,15 @@ impl FormatNodeRule<RIfStatement> for FormatRIfStatement {
 ///
 /// We must decide if the if statement is simple enough to potentially stay on a single
 /// line:
-/// - It must be in a [SyntaxPosition::Value] position
 /// - Any existing newline forces multiline
 /// - A braced `consequence` or `alternative` forces multiline
 /// - Nested if statements force multiline
 ///
+/// Local patch: unlike upstream, the syntax position (value vs effect) is not
+/// considered, so a single-line `if (cond) a else b` statement stays unbraced
+/// wherever it appears, as long as it fits within `line-width`.
+///
 /// That ends up resulting in the following scenarios:
-///
-/// ## The if statement is not in a [SyntaxPosition::Value] position
-///
-/// ```r
-/// # Before (top level, considered an `Effect`)
-/// if (cond) consequence else alternative
-///
-/// # After
-/// if (cond) {
-///   consequence
-/// } else {
-///   alternative
-/// }
-/// ```
 ///
 /// ## The `consequence` or `alternative` has a leading newline
 ///
@@ -193,11 +205,15 @@ impl FormatNodeRule<RIfStatement> for FormatRIfStatement {
 /// }
 /// ```
 fn compute_braced_statements(node: &RIfStatement) -> SyntaxResult<BracedStatements> {
-    if node.syntax().position() != SyntaxPosition::Value {
-        return Ok(BracedStatements::Force);
-    }
-
     let consequence = node.consequence()?;
+
+    // Local patch: when every branch is a single function call, never brace,
+    // even if a call spans several lines. Line breaks before each body and
+    // before `else` are kept as written, so an `else` only ends up on its own
+    // line if it already was (which R only accepts inside `{}`).
+    if all_branches_are_calls(node)? {
+        return Ok(BracedStatements::Never);
+    }
 
     if consequence.syntax().has_leading_newline() {
         return Ok(BracedStatements::Force);
@@ -238,6 +254,35 @@ fn compute_braced_statements(node: &RIfStatement) -> SyntaxResult<BracedStatemen
     Ok(BracedStatements::IfGroupBreaks)
 }
 
+/// Local patch: is every branch of this `if` / `else if` / `else` chain a single,
+/// unbraced function call?
+fn all_branches_are_calls(node: &RIfStatement) -> SyntaxResult<bool> {
+    if !matches!(node.consequence()?, AnyRExpression::RCall(_)) {
+        return Ok(false);
+    }
+    let Some(else_clause) = node.else_clause() else {
+        return Ok(true);
+    };
+    match else_clause.alternative()? {
+        AnyRExpression::RCall(_) => Ok(true),
+        AnyRExpression::RIfStatement(alternative) => all_branches_are_calls(&alternative),
+        _ => Ok(false),
+    }
+}
+
+/// Local patch: write `body` after a space, or on the next line, indented, if it
+/// started on its own line in the source.
+pub(crate) fn write_unbraced_body(
+    body: &AnyRExpression,
+    f: &mut Formatter<RFormatContext>,
+) -> FormatResult<()> {
+    if body.syntax().has_leading_newline() {
+        write!(f, [indent(&format_args![hard_line_break(), body.format()])])
+    } else {
+        write!(f, [space(), body.format()])
+    }
+}
+
 pub(crate) struct FormatIfBody<'a> {
     node: &'a AnyRExpression,
     braced_statements: BracedStatements,
@@ -273,6 +318,8 @@ pub(crate) enum BracedStatements {
     Force,
     #[default]
     IfGroupBreaks,
+    /// Local patch: never add braces (single-call body, no `else`)
+    Never,
 }
 
 pub(crate) enum IfBodyKind {
@@ -299,7 +346,10 @@ impl Format<RFormatContext> for FormatIfBody<'_> {
             AnyRExpression::RIfStatement(node)
                 if matches!(self.if_body_kind, IfBodyKind::Alternative) =>
             {
-                debug_assert!(matches!(self.braced_statements, BracedStatements::Force));
+                debug_assert!(matches!(
+                    self.braced_statements,
+                    BracedStatements::Force | BracedStatements::Never
+                ));
                 write!(
                     f,
                     [node.format().with_options(FormatRIfStatementOptions {
@@ -325,6 +375,7 @@ impl Format<RFormatContext> for FormatIfBody<'_> {
                         if_group_breaks(&token("}"))
                     ]
                 ),
+                BracedStatements::Never => write!(f, [node.format()]),
             },
         }
     }
@@ -332,6 +383,8 @@ impl Format<RFormatContext> for FormatIfBody<'_> {
 
 // NOTE: If this ends up being useful for more than if statements, we can move it to
 // `air_r_syntax` as `syntax_node_ext.rs`
+// Unused since the local single-line-if patch; kept to ease rebasing on upstream.
+#[allow(dead_code)]
 trait SyntaxPositionExt {
     /// Compute the [SyntaxPosition] of a node
     ///
@@ -383,6 +436,7 @@ trait SyntaxPositionExt {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[allow(dead_code)]
 enum SyntaxPosition {
     Value,
     Effect,

@@ -2,6 +2,7 @@
 source: crates/air_formatter_test/src/snapshot_builder.rs
 info: r/binary_expression_assignment_equal.R
 ---
+
 # Input
 
 ```R
@@ -186,16 +187,10 @@ function(x) x = 1
 lapply(xs, function(x) x = 1)
 
 # If statement consequence
-if (cond) {
-  x = 1
-}
+if (cond) x = 1
 
 # Else clause alternative
-if (cond) {
-  x
-} else {
-  y = 1
-}
+if (cond) x else y = 1
 
 # For loop body
 for (i in 1:5) {
@@ -231,9 +226,7 @@ x[[i <- 1]]
 function(a = b <- 1) a
 
 # Control flow (syntax error)
-if (x <- f()) {
-  y
-}
+if (x <- f()) y
 while (x <- f()) {
   y
 }
@@ -242,9 +235,7 @@ for (i in x <- xs) {
 }
 
 # But a surrounding pair of parentheses lifts the restriction
-if ((x = f())) {
-  y
-}
+if ((x = f())) y
 while ((x = f())) {
   y
 }
@@ -259,9 +250,7 @@ for (i in (x = xs)) {
 f(a?b <- 1)
 x[a?b <- 1]
 x[[a?b <- 1]]
-if (a?b <- 1) {
-  c
-}
+if (a?b <- 1) c
 while (a?b <- 1) {
   c
 }
@@ -273,9 +262,7 @@ function(x = a?b <- 1) x
 f(a <- 1?b)
 x[a <- 1?b]
 x[[a <- 1?b]]
-if (a <- 1?b) {
-  c
-}
+if (a <- 1?b) c
 while (a <- 1?b) {
   c
 }
@@ -286,9 +273,7 @@ function(x = a <- 1?b) x
 f(a <- b <- 1)
 x[a <- b <- 1]
 x[[a <- b <- 1]]
-if (a <- b <- 1) {
-  c
-}
+if (a <- b <- 1) c
 while (a <- b <- 1) {
   c
 }

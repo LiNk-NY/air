@@ -2,6 +2,7 @@
 source: crates/air_formatter_test/src/snapshot_builder.rs
 info: r/if_statement.R
 ---
+
 # Input
 
 ```R
@@ -428,6 +429,42 @@ fn <- function() {
 fn <- function() {
   if (condition) stop("oh no!")
 }
+
+# ------------------------------------------------------------------------
+# Local patch: single-call branches are never braced, placement is kept
+
+fn <- function(sub, x, a, b) {
+  if (any(anyReplicated(sub)))
+    stop(
+      "Some patients have more than one sample; ",
+      "keep one sample per patient first"
+    )
+  if (is.null(x)) return(NULL)
+  if (a) stop(
+    "long message"
+  )
+  if (a)
+    stop("a")
+  else
+    warning("b")
+  if (a)
+    stop("a")
+  else if (b)
+    warning("b")
+  else
+    message("c")
+  if (a) stop("a") else
+    warning("b")
+  # Not all branches are calls, so braced
+  if (a)
+    stop("a")
+  else
+    x <- 1
+  # Body on its own line that isn't a call, so braced
+  if (a)
+    x
+  x
+}
 ```
 
 
@@ -697,14 +734,8 @@ x <- if (condition) a # becomes trailing on if statement
 x <- if (condition) a else b # becomes trailing on if statement
 
 # These expand from being at top level in effect position
-if (condition) {
-  a
-} # becomes trailing on if statement
-if (condition) {
-  a
-} else {
-  b
-} # becomes trailing on if statement
+if (condition) a # becomes trailing on if statement
+if (condition) a else b # becomes trailing on if statement
 
 if (condition) {
   a
@@ -835,11 +866,7 @@ if (condition) {
 
 # Nesting in `alternative`
 x <- if (condition) this else that # stays flat, one liner if statement in value position
-if (condition) {
-  this
-} else {
-  that
-} # becomes trailing on if statement
+if (condition) this else that # becomes trailing on if statement
 if (condition) {
   this
 } else if (condition2) {
@@ -896,9 +923,7 @@ if (
 
 # ASCII letter
 {
-  if (TRUE) {
-    1
-  }
+  if (TRUE) 1
   elseidx <- 1
 }
 
@@ -906,18 +931,10 @@ if (
 # Auto bracing
 
 # Not allowed on one line without braces (effect position)
-if (a) {
-  1
-}
-if (a) {
-  1
-} else {
-  2
-}
+if (a) 1
+if (a) 1 else 2
 {
-  if (a) {
-    1
-  }
+  if (a) 1
   1 + 1
 }
 
@@ -1073,18 +1090,14 @@ ntext <- function(n, msg1, msg2) {
 # We want side-effects like `return()` inside if statements
 # to expand (effect position)
 fn <- function() {
-  if (condition) {
-    return(1)
-  }
+  if (condition) return(1)
   2
 }
 
 # We want side-effects like `stop()` inside if statements
 # to expand (effect position)
 fn <- function() {
-  if (condition) {
-    stop("oh no!")
-  }
+  if (condition) stop("oh no!")
   2
 }
 
@@ -1093,9 +1106,47 @@ fn <- function() {
 fn <- function() {
   if (condition) stop("oh no!")
 }
+
+# ------------------------------------------------------------------------
+# Local patch: single-call branches are never braced, placement is kept
+
+fn <- function(sub, x, a, b) {
+  if (any(anyReplicated(sub)))
+    stop(
+      "Some patients have more than one sample; ",
+      "keep one sample per patient first"
+    )
+  if (is.null(x)) return(NULL)
+  if (a) stop(
+    "long message"
+  )
+  if (a)
+    stop("a")
+  else
+    warning("b")
+  if (a)
+    stop("a")
+  else if (b)
+    warning("b")
+  else
+    message("c")
+  if (a) stop("a") else
+    warning("b")
+  # Not all branches are calls, so braced
+  if (a) {
+    stop("a")
+  } else {
+    x <- 1
+  }
+  # Body on its own line that isn't a call, so braced
+  if (a) {
+    x
+  }
+  x
+}
 ```
 
 # Lines exceeding max width of 80 characters
 ```
-  387: x <- if (condition) this else that # stays flat, one liner if statement in value position
+  381: x <- if (condition) this else that # stays flat, one liner if statement in value position
 ```

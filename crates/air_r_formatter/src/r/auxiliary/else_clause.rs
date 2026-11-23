@@ -1,6 +1,8 @@
 use crate::prelude::*;
 use crate::r::auxiliary::if_statement::BracedStatements;
 use crate::r::auxiliary::if_statement::FormatIfBody;
+use crate::r::auxiliary::if_statement::write_unbraced_body;
+use air_r_syntax::AnyRExpression;
 use air_r_syntax::RElseClause;
 use air_r_syntax::RElseClauseFields;
 use biome_formatter::FormatRuleWithOptions;
@@ -34,6 +36,15 @@ impl FormatNodeRule<RElseClause> for FormatRElseClause {
 
         let else_token = else_token?;
         let alternative = alternative?;
+
+        // Local patch: an unbraced single-call `else` body keeps its placement.
+        // An `else if` still goes through `FormatIfBody` to pass `Never` down the chain.
+        if matches!(self.braced_statements, BracedStatements::Never)
+            && !matches!(alternative, AnyRExpression::RIfStatement(_))
+        {
+            write!(f, [else_token.format()])?;
+            return write_unbraced_body(&alternative, f);
+        }
 
         write!(
             f,

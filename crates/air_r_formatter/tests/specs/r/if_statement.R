@@ -421,3 +421,39 @@ fn <- function() {
 fn <- function() {
   if (condition) stop("oh no!")
 }
+
+# ------------------------------------------------------------------------
+# Local patch: single-call branches are never braced, placement is kept
+
+fn <- function(sub, x, a, b) {
+  if (any(anyReplicated(sub)))
+    stop(
+      "Some patients have more than one sample; ",
+      "keep one sample per patient first"
+    )
+  if (is.null(x)) return(NULL)
+  if (a) stop(
+    "long message"
+  )
+  if (a)
+    stop("a")
+  else
+    warning("b")
+  if (a)
+    stop("a")
+  else if (b)
+    warning("b")
+  else
+    message("c")
+  if (a) stop("a") else
+    warning("b")
+  # Not all branches are calls, so braced
+  if (a)
+    stop("a")
+  else
+    x <- 1
+  # Body on its own line that isn't a call, so braced
+  if (a)
+    x
+  x
+}

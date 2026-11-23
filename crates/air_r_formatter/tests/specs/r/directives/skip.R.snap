@@ -2,6 +2,7 @@
 source: crates/air_formatter_test/src/snapshot_builder.rs
 info: r/directives/skip.R
 ---
+
 # Input
 
 ```R
@@ -365,7 +366,5 @@ function(
 if (TRUE) 1+1 # hi
 
 # This should be formatted
-if (1 + 1) {
-  1 + 1
-} # fmt: skip
+if (1 + 1) 1 + 1 # fmt: skip
 ```
