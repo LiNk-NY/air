@@ -198,3 +198,26 @@ lapply(x, function(y)
 {
   y
 })
+
+# A broken-out function argument keeps its `{` aligned with `function`
+setMethod('.exportLoom', 'GenomicRanges',
+    function(object, con, name, rowname_attr)
+{
+    object <- as.data.frame(object)
+    .exportLoom(object, con, name, rowname_attr)
+})
+
+setMethod(
+  '.exportLoom',
+  'GenomicRanges',
+  function(object, con, name, rowname_attr)
+  {
+    object <- as.data.frame(object)
+  }
+)
+
+# The grouped last argument still hugs the call
+setMethod('.exportLoom', 'DataFrame', function(object, con, name, rowname_attr)
+{
+    object <- as.data.frame(object)
+})

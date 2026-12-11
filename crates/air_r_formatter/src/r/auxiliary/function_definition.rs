@@ -1,5 +1,6 @@
 use crate::prelude::*;
 use air_r_syntax::AnyRExpression;
+use air_r_syntax::RBinaryExpression;
 use air_r_syntax::RFunctionDefinition;
 use biome_formatter::FormatRuleWithOptions;
 use biome_formatter::RemoveSoftLinesBuffer;
@@ -95,9 +96,23 @@ impl FormatFunction {
         // }
         // ```
         //
-        // When `function` itself starts on a new line (after `<-`), it is
+        // When `function` itself starts on a new line after `<-`, it is
         // indented one level by the assignment, so the `{` is dedented back to
-        // the assignment's level.
+        // the assignment's level. Only do that for the right-hand side of a
+        // binary expression: a `function` that starts on a new line because it
+        // is a broken-out call argument is indented by the argument list, and
+        // its `{` should line up with `function`:
+        //
+        // ```r
+        // setMethod(
+        //     "f",
+        //     "A",
+        //     function(x)
+        //     {
+        //         body
+        //     }
+        // )
+        // ```
         if matches!(body, AnyRExpression::RBracedStatements(_))
             && body.syntax().has_leading_newline()
         {
@@ -105,7 +120,7 @@ impl FormatFunction {
             let format_body = format_with(|f: &mut RFormatter| {
                 write!(f, [hard_line_break(), body.format()])
             });
-            return if node.syntax().has_leading_newline() {
+            return if node.syntax().has_leading_newline() && is_binary_rhs(node) {
                 write!(f, [dedent(&format_body)])
             } else {
                 write!(f, [format_body])
@@ -125,6 +140,15 @@ impl FormatFunction {
             ))]
         )
     }
+}
+
+/// Is `node` the right-hand side of a binary expression, e.g. `fn <- function()`?
+fn is_binary_rhs(node: &RFunctionDefinition) -> bool {
+    node.syntax()
+        .parent()
+        .and_then(RBinaryExpression::cast)
+        .and_then(|parent| parent.right().ok())
+        .is_some_and(|right| right.syntax() == node.syntax())
 }
 
 pub(crate) struct FormatFunctionBody<'a> {
